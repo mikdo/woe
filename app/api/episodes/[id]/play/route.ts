@@ -105,6 +105,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       bedtime: Boolean(ep.bedtime),
       kind: ep.kind ?? "question",
       art_url: ep.art_path ? publicUrl(ep.art_path) : null,
+      colouring_url: ep.colouring_path ? publicUrl(ep.colouring_path) : null,
       talk_about_it: ep.talk_about_it ?? [],
       new_words: script.new_words ?? [],
       grownup_fact: script.grownup_fact ?? null,

@@ -411,7 +411,7 @@ function NowPlaying({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="px-6">
-          <div className="mx-auto mt-2 aspect-square w-full max-w-sm overflow-hidden rounded-3xl bg-sky-wash shadow-lg">
+          <div className="mx-auto mt-2 aspect-[4/5] w-full max-w-[19rem] overflow-hidden rounded-3xl bg-sky-wash shadow-lg">
             {t.art ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={t.art} alt="" className="h-full w-full object-cover" />

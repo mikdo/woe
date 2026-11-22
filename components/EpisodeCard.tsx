@@ -37,7 +37,7 @@ export function EpisodeCard({ episode, href }: { episode: EpisodeLite; href: str
   const queued = player.queue.some((q) => q.id === episode.id && q.kid === kid);
   return (
     <Link href={href} className="press group overflow-hidden rounded-3xl bg-white shadow-[0_4px_0_#f1e4cc] ring-1 ring-orange-100">
-      <div className="relative aspect-square" style={{ background: cat?.colour ?? "#38bdf8" }}>
+      <div className="relative aspect-[4/5]" style={{ background: cat?.colour ?? "#38bdf8" }}>
         {art ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={art} alt="" className="h-full w-full object-cover" loading="lazy" />

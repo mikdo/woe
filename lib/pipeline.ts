@@ -4,6 +4,7 @@ import { db, type Family } from "@/lib/supabase/admin";
 import { ensureMix } from "@/lib/audio/render";
 import { claudeJson } from "@/lib/ai/claude";
 import { checkClaims, coverArt, embed, researchFacts } from "@/lib/ai/gemini";
+import { ensureColouringPage } from "@/lib/colouring";
 import { costStep, trackCosts } from "@/lib/ai/cost";
 import { applyAliases, isOutOfCredits, music, soundEffect, speak } from "@/lib/ai/eleven";
 import { NO_CREDITS, VOICE_CREDITS_MESSAGE } from "@/lib/stages";
@@ -292,6 +293,9 @@ async function produceEpisodeRun(episodeId: string): Promise<void> {
         ).then(async (png) => {
           const path = `episodes/${episodeId}/cover-${Date.now().toString(36)}.png`;
           await upload("shared", path, png, "image/png");
+          // The colouring-in page follows from the cover. Never holds up or breaks the episode.
+          await db().from("episodes").update({ art_path: path }).eq("id", episodeId);
+          await ensureColouringPage(episodeId).catch((e) => console.error("colouring page failed", episodeId, e));
           return path;
         });
     const [, artPath] = await Promise.all([

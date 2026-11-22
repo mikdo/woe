@@ -7,7 +7,7 @@ import { useSession } from "@/lib/hooks";
 import { Cheko, Otto } from "@/components/Characters";
 import { CATEGORIES, type Activity, type ClaimCheck } from "@/lib/types";
 import { usePlayer, type Cue } from "@/components/PlayerProvider";
-import { ArrowClockwise, ArrowCounterClockwise, ArrowLeft, CheckCircle, Circle, ListPlus, MagnifyingGlass, Pause, Play, Stop, Star } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, ArrowLeft, CheckCircle, Circle, ListPlus, MagnifyingGlass, Palette, Pause, Play, Printer, Stop, Star } from "@phosphor-icons/react";
 
 type PlayData = {
   episode: {
@@ -379,6 +379,12 @@ function Player() {
           {activity !== null && data.episode.activities[activity] && (
             <ActivityDetail a={data.episode.activities[activity]} />
           )}
+          {data.episode.art_url && <ColourItIn id={id} />}
+        </section>
+      )}
+      {data.episode.activities.length === 0 && data.episode.art_url && (
+        <section className="card">
+          <ColourItIn id={id} />
         </section>
       )}
 
@@ -505,5 +511,21 @@ function ActivityDetail({ a }: { a: Activity }) {
       </p>
       {a.safety && <p className="text-sm text-amber-700">⚠️ {a.safety}</p>}
     </div>
+  );
+}
+
+/** Link to the printable black-and-white version of the cover. */
+function ColourItIn({ id }: { id: string }) {
+  return (
+    <Link href={`/e/${id}/colour`} className="press flex items-center gap-3 rounded-2xl bg-orange-50 p-3">
+      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white text-ember shadow-sm">
+        <Palette size={26} weight="fill" />
+      </span>
+      <span className="flex-1">
+        <span className="block font-display font-semibold leading-tight">Colour it in</span>
+        <span className="block text-sm text-slate-500">Print this episode&apos;s picture as a colouring page</span>
+      </span>
+      <Printer size={22} weight="bold" className="text-slate-400" />
+    </Link>
   );
 }

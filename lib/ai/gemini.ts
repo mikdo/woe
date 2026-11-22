@@ -124,7 +124,8 @@ export const COVER_STYLE =
   "brown boots and a backpack; and Cheko, a small tan stuffed-toy otter with stitched seams, round ears and a thick tail. " +
   "Otto is in the scene, enjoying the adventure. Find-Cheko game: hide Cheko somewhere in the scene, small but findable by a 4 year old " +
   "(peeking from behind something, tucked in a corner, up high), wearing the costume or form from the scene (e.g. bee stripes and wings, " +
-  "a space helmet). Don't put him in the centre. Square composition, no text, no letters, no logos, no real people.";
+  "a space helmet). Don't put him in the centre. Tall portrait composition (4:5) with the main action in the middle and nothing important " +
+  "right at the edges, no text, no letters, no logos, no real people.";
 
 let styleRef: Promise<{ mimeType: string; data: string } | null> | null = null;
 /** The reference drawing, loaded once per server instance. */
@@ -145,14 +146,36 @@ function loadStyleRef() {
   return styleRef;
 }
 
-/** An episode cover in Mikey's style, with Otto and a hidden Cheko. */
+/** An episode cover in Mikey's style, with Otto and a hidden Cheko. Portrait 4:5. */
 export async function coverArt(scene: string): Promise<Buffer> {
   const ref = await loadStyleRef();
-  return makeArt(scene, ref ? [ref] : [], COVER_STYLE);
+  return makeArt(scene, ref ? [ref] : [], COVER_STYLE, "4:5");
 }
 
-/** Square picture-book cover art. Returns PNG bytes. */
-export async function makeArt(prompt: string, styleRefs: { mimeType: string; data: string }[] = [], styleOverride?: string): Promise<Buffer> {
+export const COLOURING_STYLE =
+  "Turn this illustration into a printable colouring-in page for a 2 to 5 year old. Keep the same scene, the same composition and " +
+  "every character in exactly the same place, including the little hidden Cheko. Pure black outlines on a pure white background only: " +
+  "no colour, no grey, no shading, no hatching, no filled black areas, no gradients. Thick, smooth, closed outlines so crayons stay inside, " +
+  "and leave out tiny fussy details (simplify grass, fur and texture into a few big shapes). Sky and background stay plain white apart from " +
+  "simple outlined clouds or shapes. No text, no letters, no border or frame.";
+
+/** A black-and-white line-art version of a cover, for printing and colouring in. Same aspect ratio as the cover. */
+export async function colouringArt(cover: Buffer, aspectRatio: "1:1" | "4:5"): Promise<Buffer> {
+  const res = await withRetry([config.geminiImageModel], (model) => gemini().models.generateContent({
+    model,
+    contents: [{ role: "user", parts: [{ inlineData: { mimeType: "image/png", data: cover.toString("base64") } }, { text: COLOURING_STYLE }] }],
+    config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio } },
+  }));
+  return imageFrom(res);
+}
+
+/** Picture-book art. Square unless told otherwise. Returns PNG bytes. */
+export async function makeArt(
+  prompt: string,
+  styleRefs: { mimeType: string; data: string }[] = [],
+  styleOverride?: string,
+  aspectRatio: "1:1" | "4:5" = "1:1",
+): Promise<Buffer> {
   const style = styleOverride ??
     "Friendly picture-book illustration for toddlers, soft hand-drawn texture, warm bright colours, simple shapes, " +
     "lots of space, no text, no letters, no real people, no logos or brand characters. " +
@@ -170,8 +193,12 @@ export async function makeArt(prompt: string, styleRefs: { mimeType: string; dat
         ],
       },
     ],
-    config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1" } },
+    config: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio } },
   }));
+  return imageFrom(res);
+}
+
+function imageFrom(res: Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>): Buffer {
   const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
   if (!part?.inlineData?.data) {
     const c = res.candidates?.[0];
