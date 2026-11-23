@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/supabase/browser";
 import { useSession } from "@/lib/hooks";
 import { ArrowLeft, DownloadSimple, Palette, Printer } from "@phosphor-icons/react";
+import type { Activity } from "@/lib/types";
+
+type Sheet = { url: string; title: string; activities?: Activity[] };
+const ACTIVITY_ICON: Record<string, string> = { make: "✂️", move: "🏃", explore: "🔍", draw: "🖍️" };
 
 /** A printable colouring-in page of the episode's cover. Made on first visit for older episodes. */
 export default function ColouringPage() {
@@ -11,14 +15,14 @@ export default function ColouringPage() {
   const router = useRouter();
   const { session, loading } = useSession();
   const userId = session?.user.id;
-  const [page, setPage] = useState<{ url: string; title: string } | null>(null);
+  const [page, setPage] = useState<Sheet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (loading || !userId) return;
     let live = true;
-    api<{ url: string; title: string }>(`/api/episodes/${id}/colouring`, { method: "POST" })
+    api<Sheet>(`/api/episodes/${id}/colouring`, { method: "POST" })
       .then((p) => live && setPage(p))
       .catch((e) => live && setError(e instanceof Error ? e.message : "Something went wrong"));
     return () => {
@@ -33,8 +37,12 @@ export default function ColouringPage() {
         @media print {
           body * { visibility: hidden !important; }
           .print-sheet, .print-sheet * { visibility: visible !important; }
-          .print-sheet { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6mm; background: white; }
+          .print-sheet { position: absolute; top: 0; left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4mm; background: white; }
           .print-sheet img { max-height: 245mm; max-width: 100%; width: auto; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
+          .print-sheet.has-activities img { max-height: 180mm; }
+          .print-activities { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 4mm; width: 100%; font-size: 8.5pt; line-height: 1.3; color: black; }
+          .print-activities > div { background: white !important; border: 0.4mm solid #999 !important; box-shadow: none !important; border-radius: 3mm; padding: 2.5mm; break-inside: avoid; }
+          .print-activities li { margin: 0 !important; }
         }
       `}</style>
 
@@ -68,12 +76,13 @@ export default function ColouringPage() {
 
       {page && (
         <>
-          <div className="print-sheet flex flex-col items-center gap-2">
+          <div className={`print-sheet flex flex-col items-center gap-2 ${page.activities?.length ? "has-activities" : ""}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={page.url} alt={`Colouring page: ${page.title}`} className="w-full rounded-3xl bg-white shadow-lg ring-1 ring-orange-100" />
             <p className="text-center font-display text-sm font-semibold text-slate-500">
               {page.title} · Can you find Cheko? · WOE! What On Earth?
             </p>
+            {page.activities && page.activities.length > 0 && <PrintActivities activities={page.activities} />}
           </div>
           <div className="flex justify-center gap-3 print:hidden">
             <button className="btn-primary" onClick={() => window.print()}>
@@ -86,5 +95,37 @@ export default function ColouringPage() {
         </>
       )}
     </main>
+  );
+}
+
+/** The episode's "Let's do something!" activities, laid out to sit under the picture on the printed sheet. */
+function PrintActivities({ activities }: { activities: Activity[] }) {
+  return (
+    <div className="print-activities mt-2 grid w-full gap-2 sm:grid-cols-3">
+      {activities.map((a, i) => (
+        <div key={i} className="space-y-1 rounded-2xl bg-white p-3 text-sm shadow-sm ring-1 ring-orange-100">
+          <p className="font-display font-semibold leading-tight">
+            {ACTIVITY_ICON[a.kind] ?? "✨"} {a.title}
+          </p>
+          <p className="text-xs text-slate-500">About {a.minutes} min</p>
+          {a.need.length > 0 && (
+            <p>
+              <span className="font-semibold">You need: </span>
+              {a.need.join(", ")}
+            </p>
+          )}
+          <ol className="list-decimal space-y-0.5 pl-4">
+            {a.steps.map((s, j) => (
+              <li key={j}>{s}</li>
+            ))}
+          </ol>
+          <p>
+            <span className="font-semibold">Ask: </span>
+            {a.talk}
+          </p>
+          {a.safety && <p className="text-xs">⚠️ {a.safety}</p>}
+        </div>
+      ))}
+    </div>
   );
 }

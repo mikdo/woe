@@ -1,5 +1,6 @@
 import { requireFamily, db, publicUrl } from "@/lib/supabase/admin";
 import { ensureColouringPage } from "@/lib/colouring";
+import type { Script } from "@/lib/types";
 
 export const maxDuration = 120;
 
@@ -9,7 +10,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (auth instanceof Response) return auth;
   const { id } = await ctx.params;
 
-  const { data: ep } = await db().from("episodes").select("id, title, question, status, shared, created_by_family").eq("id", id).single();
+  const { data: ep } = await db().from("episodes").select("id, title, question, status, shared, created_by_family, script").eq("id", id).single();
   if (!ep) return Response.json({ error: "Not found" }, { status: 404 });
   const { data: inLib } = await db()
     .from("family_library")
@@ -23,7 +24,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   try {
     const path = await ensureColouringPage(id);
     if (!path) return Response.json({ error: "This episode doesn't have a picture yet" }, { status: 409 });
-    return Response.json({ url: publicUrl(path), title: ep.title ?? ep.question });
+    const activities = ((ep.script as Script | null)?.activities ?? []).slice(0, 3);
+    return Response.json({ url: publicUrl(path), title: ep.title ?? ep.question, activities });
   } catch (e) {
     console.error("colouring page failed", id, e);
     return Response.json({ error: "Couldn't draw the colouring page. Try again in a minute." }, { status: 502 });
