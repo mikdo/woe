@@ -35,6 +35,8 @@ export async function claudeJson<T>(opts: {
   webSearch?: boolean;
   maxTokens?: number;
   schema?: Record<string, unknown>;
+  /** Skip the model's hidden up-front thinking, which counts toward maxTokens and can use all of it. */
+  noThinking?: boolean;
 }): Promise<T> {
   let lastErr: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -44,6 +46,12 @@ export async function claudeJson<T>(opts: {
       return { text: "", stop: "error" as string | null };
     });
     if (stop === "error") continue;
+    // A cut-off reply is never repaired: jsonrepair would close it neatly and silently drop everything after the cut.
+    if (stop === "max_tokens") {
+      lastErr = new Error("The reply was cut off before it finished");
+      console.error("claudeJson cut off", { maxTokens, length: text.length });
+      continue;
+    }
     try {
       return extractJson<T>(text);
     } catch (e) {
@@ -61,6 +69,8 @@ async function claudeText(opts: {
   webSearch?: boolean;
   maxTokens?: number;
   schema?: Record<string, unknown>;
+  /** Skip the model's hidden up-front thinking, which counts toward maxTokens and can use all of it. */
+  noThinking?: boolean;
 }): Promise<{ text: string; stop: string | null }> {
   const tools = opts.webSearch
     ? ([{ type: config.claudeWebSearchTool, name: "web_search", max_uses: 4 }] as unknown as Anthropic.Messages.ToolUnion[])
@@ -83,6 +93,7 @@ async function claudeText(opts: {
       ],
       messages,
       ...(tools ? { tools } : {}),
+      ...(opts.noThinking ? { thinking: { type: "between_tools" as const } } : {}),
       ...(opts.schema && !tools ? { output_config: { format: { type: "json_schema" as const, schema: opts.schema } } } : {}),
     });
     const res = await stream.finalMessage();

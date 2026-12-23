@@ -179,12 +179,12 @@ async function produceEpisodeRun(episodeId: string): Promise<void> {
       if (!script) {
         await setStage(episodeId, "writing");
         costStep("script");
-        script = await claudeJson<Script>({ system: scriptSystem(band, bedtime, journey), user: scriptUser(ep.question, facts, previous), maxTokens: 32000, schema: SCRIPT_SCHEMA });
-        if (!scriptLooksComplete(script)) {
+        script = await claudeJson<Script>({ system: scriptSystem(band, bedtime, journey), user: scriptUser(ep.question, facts, previous), maxTokens: 20000, schema: SCRIPT_SCHEMA, noThinking: true });
+        if (!scriptIsFinished(script)) {
           console.error("script incomplete, writing again", episodeId);
-          script = await claudeJson<Script>({ system: scriptSystem(band, bedtime, journey), user: scriptUser(ep.question, facts, previous), maxTokens: 32000, schema: SCRIPT_SCHEMA });
+          script = await claudeJson<Script>({ system: scriptSystem(band, bedtime, journey), user: scriptUser(ep.question, facts, previous), maxTokens: 20000, schema: SCRIPT_SCHEMA, noThinking: true });
         }
-        if (!scriptLooksComplete(script)) throw new Error("The script came back incomplete");
+        if (!scriptIsFinished(script)) throw new Error("The script came back incomplete");
         await db().from("episodes").update({ script }).eq("id", episodeId);
         if (outOfTime()) return continueLater(episodeId);
       }
@@ -288,8 +288,8 @@ async function produceEpisodeRun(episodeId: string): Promise<void> {
       ? Promise.resolve(ep.art_path as string)
       : coverArt(
           bedtime
-            ? `${script.art_prompt} A calm night-time scene: deep blue sky, moon and stars, soft warm glowing lights, sleepy and cosy.`
-            : script.art_prompt,
+            ? `${coverScene(script, ep.question)} A calm night-time scene: deep blue sky, moon and stars, soft warm glowing lights, sleepy and cosy.`
+            : coverScene(script, ep.question),
         ).then(async (png) => {
           const path = `episodes/${episodeId}/cover-${Date.now().toString(36)}.png`;
           await upload("shared", path, png, "image/png");
@@ -398,6 +398,21 @@ async function previousEpisode(id: string | null): Promise<PreviousEpisode | nul
 export function scriptLooksComplete(script: Script | null | undefined): script is Script {
   const segs = script?.segments ?? [];
   return segs.length >= 5 && segs.every((sg) => sg.lines?.length && sg.lines.some((l) => l.text?.trim()));
+}
+
+/** A newly written script must also reach its sign-off and have a cover scene and activities, or it was cut short. */
+export function scriptIsFinished(script: Script | null | undefined): script is Script {
+  return (
+    scriptLooksComplete(script) &&
+    script.segments.some((sg) => /sign-?_?off/i.test(sg.beat ?? "")) &&
+    Boolean(script.art_prompt?.trim()) &&
+    Boolean(script.activities?.length)
+  );
+}
+
+/** The scene for the cover. Without one the artist just redraws the reference picture, so fall back to the question. */
+function coverScene(script: Script, question: string) {
+  return script.art_prompt?.trim() || `A scene that clearly shows the answer to a child's question: "${question}". Cheko is dressed as something from that topic.`;
 }
 
 /** Applies a fact-check fix to just the segments it names. */
